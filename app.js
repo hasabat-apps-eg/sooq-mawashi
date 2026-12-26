@@ -1,4 +1,6 @@
-/* سوق المواشي — نسخة أولى */
+/* سوق المواشي — تطبيق الويب
+   وضعين: قاعدة بيانات مشتركة (Firestore) لو الإعدادات موجودة في config.js،
+   أو تخزين محلي على الجهاز لو الإعدادات فاضية. */
 (function () {
   'use strict';
 
@@ -21,17 +23,13 @@
     { id: 'p5', label: 'أكتر من 100 ألف', min: 100000, max: 0 }
   ];
 
-  var K = { ads: 'sooq.ads.v1', mine: 'sooq.mine.v1', admin: 'sooq.admin.v1', banner: 'sooq.banner.v1' };
+  var K = { ads: 'sooq.ads.v2', mine: 'sooq.mine.v2', admin: 'sooq.admin.v1', banner: 'sooq.banner.v2' };
+  var CFG = window.SOOQ_CONFIG || {};
+  var FB = { on: false, db: null, uid: null, mod: null, error: null, approved: {}, mine: {}, pending: {} };
+  var ADS = [];
+  var booting = true;
 
-  var state = {
-    type: 'all',
-    area: 'all',
-    q: '',
-    sort: 'new',
-    min: 0,
-    max: 0,
-    route: { name: 'market' }
-  };
+  var state = { type: 'all', area: 'all', q: '', sort: 'new', min: 0, max: 0, route: { name: 'market' } };
 
   /* ---------- helpers ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -65,7 +63,7 @@
     var t = $('#toast');
     t.textContent = msg; t.hidden = false;
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { t.hidden = true; }, 2200);
+    toast._t = setTimeout(function () { t.hidden = true; }, 2400);
   }
   function store(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); return true; }
@@ -76,45 +74,144 @@
     catch (e) { return dflt; }
   }
 
-  /* ---------- data ---------- */
+  /* ---------- local data ---------- */
   var DAY = 86400000, HR = 3600000;
 
   function seedAds() {
     var now = Date.now();
     return [
-      { id: 's1', type: 'bakari', title: 'بقرة حلوب فريزيان', price: 92000, age: '3 سنين', weight: 480, area: 'البحيرة', name: 'محمد عبد العال', phone: '01001234567', notes: 'بقرة حلوب بتدي ٢٥ كيلو لبن في اليوم. معمولها كل التحصينات، ومفيش أي عيب. البيع بسبب السفر.', pinned: true, createdAt: now - 3 * HR, photos: ['cow1.jpg'] },
-      { id: 's2', type: 'gamusi', title: 'جاموسة عشار قرب ولادة', price: 68000, age: '4 سنين', weight: 520, area: 'الشرقية', name: 'سيد أبو زيد', phone: '01112345678', notes: 'جاموسة عشار في الشهر التامن، أصل بلدي ومرباية في البيت. السعر قابل للتفاوض للجادين.', pinned: true, createdAt: now - 6 * HR, photos: ['buffalo1.jpg'] },
-      { id: 's3', type: 'ghanam', title: 'خروف نعيمي للذبح', price: 8500, age: 'سنة', weight: 55, area: 'المنوفية', name: 'أحمد الشافعي', phone: '01223456789', notes: 'خرفان نعيمي وزن ٥٠–٦٠ كيلو، العدد ١٥ راس. سعر الراس ٨٥٠٠، والجملة عليها خصم.', pinned: false, createdAt: now - 9 * HR, photos: ['sheep1.jpg'] },
-      { id: 's4', type: 'bakari', title: 'عجل تسمين بلدي', price: 34000, age: '8 شهور', weight: 220, area: 'الدقهلية', name: 'مصطفى النجار', phone: '01098765432', notes: 'عجل تسمين بلدي، ياكل علف وبرسيم، حالته ممتازة. موجود في سوق المنصورة.', pinned: false, createdAt: now - 20 * HR, photos: ['calf1.jpg'] },
-      { id: 's5', type: 'maaez', title: 'تيس بلدي كبير', price: 5200, age: 'سنتين', weight: 45, area: 'أسيوط', name: 'جمال هريدي', phone: '01278945612', notes: 'تيس بلدي قوي، ممتاز للتربية. في تيسين تانيين لو عايز.', pinned: false, createdAt: now - 1.2 * DAY, photos: ['goat1.jpg'] },
-      { id: 's6', type: 'hmar', title: 'حمار شغل قوي', price: 16000, age: '5 سنين', weight: 180, area: 'المنيا', name: 'عم رجب', phone: '01065478912', notes: 'حمار شغل بيشتغل في الأرض والكارو، مطيع ومش بيعض. مفيش أي مرض.', pinned: false, createdAt: now - 1.5 * DAY, photos: ['donkey1.jpg'] },
-      { id: 's7', type: 'hsan', title: 'حصان عربي أصيل', price: 65000, age: '4 سنين', weight: 400, area: 'الجيزة', name: 'كريم فهمي', phone: '01145678912', notes: 'حصان عربي مدرب، بيتمشي تحت السرج، وهادي مع الناس. أوراقه سليمة.', pinned: false, createdAt: now - 2 * DAY, photos: ['horse1.jpg'] },
-      { id: 's8', type: 'gamusi', title: 'جاموس صغير للتربية', price: 21000, age: '7 شهور', weight: 150, area: 'كفر الشيخ', name: 'عبد الله صابر', phone: '01011223344', notes: 'جاموس صغير سليم، ياكل علف، مناسب للتربية أو التسمين.', pinned: false, createdAt: now - 2.4 * DAY, photos: ['buffalo2.jpg'] },
-      { id: 's9', type: 'ghanam', title: 'أغنام برقي ٢٠ راس', price: 175000, age: 'مختلف', weight: 50, area: 'مطروح', name: 'سالم العشيبي', phone: '01299887766', notes: '٢٠ راس أغنام برقي، الوزن من ٤٥ لـ٦٠ كيلو. البيع جملة فقط.', pinned: false, createdAt: now - 3 * DAY, photos: ['sheep2.jpg'] },
-      { id: 's10', type: 'bakari', title: 'بقرة بلدي حامل', price: 55000, age: '5 سنين', weight: 400, area: 'سوهاج', name: 'حسن أبو ستيت', phone: '01122334455', notes: 'بقرة بلدي حامل في الشهر السادس، بتدي لبن. البيع لظروف.', pinned: false, createdAt: now - 3.6 * DAY, photos: ['cow2.jpg'] }
+      { id: 's1', type: 'bakari', title: 'بقرة حلوب فريزيان', price: 92000, age: '3 سنين', weight: 480, area: 'البحيرة', name: 'محمد عبد العال', phone: '01001234567', notes: 'بقرة حلوب بتدي ٢٥ كيلو لبن في اليوم. معمولها كل التحصينات، ومفيش أي عيب. البيع بسبب السفر.', pinned: true, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 3 * HR, photos: ['cow1.jpg'] },
+      { id: 's2', type: 'gamusi', title: 'جاموسة عشار قرب ولادة', price: 68000, age: '4 سنين', weight: 520, area: 'الشرقية', name: 'سيد أبو زيد', phone: '01112345678', notes: 'جاموسة عشار في الشهر التامن، أصل بلدي ومرباية في البيت. السعر قابل للتفاوض للجادين.', pinned: true, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 6 * HR, photos: ['buffalo1.jpg'] },
+      { id: 's3', type: 'ghanam', title: 'خروف نعيمي للذبح', price: 8500, age: 'سنة', weight: 55, area: 'المنوفية', name: 'أحمد الشافعي', phone: '01223456789', notes: 'خرفان نعيمي وزن ٥٠–٦٠ كيلو، العدد ١٥ راس. سعر الراس ٨٥٠٠، والجملة عليها خصم.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 9 * HR, photos: ['sheep1.jpg'] },
+      { id: 's4', type: 'bakari', title: 'عجل تسمين بلدي', price: 34000, age: '8 شهور', weight: 220, area: 'الدقهلية', name: 'مصطفى النجار', phone: '01098765432', notes: 'عجل تسمين بلدي، ياكل علف وبرسيم، حالته ممتازة. موجود في سوق المنصورة.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 20 * HR, photos: ['calf1.jpg'] },
+      { id: 's5', type: 'maaez', title: 'تيس بلدي كبير', price: 5200, age: 'سنتين', weight: 45, area: 'أسيوط', name: 'جمال هريدي', phone: '01278945612', notes: 'تيس بلدي قوي، ممتاز للتربية. في تيسين تانيين لو عايز.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 1.2 * DAY, photos: ['goat1.jpg'] },
+      { id: 's6', type: 'hmar', title: 'حمار شغل قوي', price: 16000, age: '5 سنين', weight: 180, area: 'المنيا', name: 'عم رجب', phone: '01065478912', notes: 'حمار شغل بيشتغل في الأرض والكارو، مطيع ومش بيعض. مفيش أي مرض.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 1.5 * DAY, photos: ['donkey1.jpg'] },
+      { id: 's7', type: 'hsan', title: 'حصان عربي أصيل', price: 65000, age: '4 سنين', weight: 400, area: 'الجيزة', name: 'كريم فهمي', phone: '01145678912', notes: 'حصان عربي مدرب، بيتمشي تحت السرج، وهادي مع الناس. أوراقه سليمة.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 2 * DAY, photos: ['horse1.jpg'] },
+      { id: 's8', type: 'gamusi', title: 'جاموس صغير للتربية', price: 21000, age: '7 شهور', weight: 150, area: 'كفر الشيخ', name: 'عبد الله صابر', phone: '01011223344', notes: 'جاموس صغير سليم، ياكل علف، مناسب للتربية أو التسمين.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 2.4 * DAY, photos: ['buffalo2.jpg'] },
+      { id: 's9', type: 'ghanam', title: 'أغنام برقي ٢٠ راس', price: 175000, age: 'مختلف', weight: 50, area: 'مطروح', name: 'سالم العشيبي', phone: '01299887766', notes: '٢٠ راس أغنام برقي، الوزن من ٤٥ لـ٦٠ كيلو. البيع جملة فقط.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 3 * DAY, photos: ['sheep2.jpg'] },
+      { id: 's10', type: 'bakari', title: 'بقرة بلدي حامل', price: 55000, age: '5 سنين', weight: 400, area: 'سوهاج', name: 'حسن أبو ستيت', phone: '01122334455', notes: 'بقرة بلدي حامل في الشهر السادس، بتدي لبن. البيع لظروف.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 3.6 * DAY, photos: ['cow2.jpg'] }
     ];
   }
 
-  function allAds() {
+  function localAll() {
     var ads = read(K.ads, null);
     if (!ads) { ads = seedAds(); store(K.ads, ads); }
     return ads;
   }
-  function saveAds(ads) { return store(K.ads, ads); }
-  function myIds() { return read(K.mine, []); }
-  function isAdmin() { return !!read(K.admin, false); }
+  function saveLocal(ads) { return store(K.ads, ads); }
+  function myLocalIds() { return read(K.mine, []); }
+
+  /* ---------- identity ---------- */
+  function myUid() { return FB.on ? FB.uid : 'local'; }
+  function isMine(ad) {
+    if (FB.on) return ad.ownerUid === FB.uid;
+    return myLocalIds().indexOf(ad.id) !== -1;
+  }
+  function isAdmin() {
+    if (FB.on) return !!(CFG.adminUid && FB.uid === CFG.adminUid);
+    return !!read(K.admin, false);
+  }
+
+  /* ---------- data api (local + cloud) ---------- */
+  async function dataCreate(ad) {
+    if (!FB.on) {
+      var a = localAll(); a.unshift(ad);
+      if (!saveLocal(a)) throw new Error('storage');
+      store(K.mine, myLocalIds().concat([ad.id]));
+      return ad;
+    }
+    var m = FB.mod;
+    await m.setDoc(m.doc(FB.db, 'ads', ad.id), ad);
+    return ad;
+  }
+
+  async function dataUpdate(id, patch) {
+    if (!FB.on) {
+      var a = localAll();
+      for (var i = 0; i < a.length; i++) if (a[i].id === id) { Object.assign(a[i], patch); }
+      saveLocal(a);
+      return;
+    }
+    var m = FB.mod;
+    await m.updateDoc(m.doc(FB.db, 'ads', id), patch);
+  }
+
+  async function dataDelete(id) {
+    if (!FB.on) {
+      saveLocal(localAll().filter(function (x) { return x.id !== id; }));
+      store(K.mine, myLocalIds().filter(function (x) { return x !== id; }));
+      return;
+    }
+    var m = FB.mod;
+    await m.deleteDoc(m.doc(FB.db, 'ads', id));
+  }
+
+  async function dataReport(id) {
+    if (!FB.on) {
+      var a = localAll();
+      for (var i = 0; i < a.length; i++) if (a[i].id === id) { a[i].reports = (a[i].reports || 0) + 1; }
+      saveLocal(a);
+      return;
+    }
+    var m = FB.mod;
+    await m.updateDoc(m.doc(FB.db, 'ads', id), { reports: m.increment(1) });
+  }
+
+  function refreshAds() {
+    if (!FB.on) { ADS = localAll(); return; }
+    var map = {};
+    [FB.approved, FB.mine, FB.pending].forEach(function (src) {
+      Object.keys(src).forEach(function (k) { map[k] = src[k]; });
+    });
+    ADS = Object.keys(map).map(function (k) { return map[k]; });
+  }
+
+  function subscribe() {
+    if (!FB.on) return;
+    var m = FB.mod, db = FB.db;
+    function take(target) {
+      return function (snap) {
+        var next = {};
+        snap.forEach(function (d) { var v = d.data(); v.id = d.id; next[d.id] = v; });
+        FB[target] = next;
+        refreshAds();
+        render();
+      };
+    }
+    m.onSnapshot(m.query(m.collection(db, 'ads'), m.where('status', '==', 'approved'), m.limit(300)), take('approved'), cloudFail);
+    m.onSnapshot(m.query(m.collection(db, 'ads'), m.where('ownerUid', '==', FB.uid), m.limit(100)), take('mine'), cloudFail);
+    if (CFG.adminUid && FB.uid === CFG.adminUid) {
+      m.onSnapshot(m.query(m.collection(db, 'ads'), m.where('status', '==', 'pending'), m.limit(100)), take('pending'), cloudFail);
+    }
+  }
+
+  function cloudFail(err) {
+    FB.error = (err && err.message) || 'خطأ في الاتصال';
+    toast('مش قادر أوصل للسوق دلوقتي');
+    render();
+  }
+
+  /* ---------- filtering ---------- */
+  function visibleAds() {
+    return ADS.filter(function (a) {
+      if (!a || !a.status) return false;
+      if (a.status === 'approved') return true;
+      if (isMine(a)) return true;
+      if (isAdmin()) return true;
+      return false;
+    });
+  }
 
   function filtered() {
-    var ads = allAds().slice();
-    var q = norm(state.q);
-    ads = ads.filter(function (a) {
+    var ads = visibleAds().filter(function (a) {
+      if (a.status !== 'approved') return false;
       if (state.type !== 'all' && a.type !== state.type) return false;
       if (state.area !== 'all' && a.area !== state.area) return false;
       if (state.min && a.price < state.min) return false;
       if (state.max && a.price > state.max) return false;
-      if (q) {
+      if (state.q) {
         var hay = norm([a.title, a.notes, a.area, typeOf(a.type).label, a.name].join(' '));
-        if (hay.indexOf(q) === -1) return false;
+        if (hay.indexOf(norm(state.q)) === -1) return false;
       }
       return true;
     });
@@ -170,6 +267,22 @@
       '<div class="count-line">' + ads.length + ' إعلان</div>';
   }
 
+  function statusBanner() {
+    if (booting) return '<div class="demo-note"><div>بيفتح السوق…</div></div>';
+    if (FB.on) {
+      return FB.error
+        ? '<div class="demo-note bad"><div><b>مشكلة في الاتصال.</b> الإعلانات مش بتتحدّث دلوقتي. جرّب تحدّث الصفحة.</div></div>'
+        : '';
+    }
+    if (CFG.firebase && CFG.firebase.projectId) {
+      return '<div class="demo-note bad"><div><b>مفيش اتصال بقاعدة البيانات.</b> التطبيق شغال على التخزين المحلي لحد ما الاتصال يرجع.</div></div>';
+    }
+    if (read(K.banner, true)) {
+      return '<div class="demo-note"><div><b>نسخة تجريبية.</b> الإعلانات اللي تحت أمثلة للعرض، وأي إعلان تنشره بيتحفظ على الجهاز ده بس لحد ما نوصّل قاعدة البيانات.</div><button id="closeBanner">×</button></div>';
+    }
+    return '';
+  }
+
   function marketView() {
     return '' +
       '<header class="topbar">' +
@@ -188,23 +301,25 @@
         '</div>' +
       '</div>' +
       '<div class="pillbar"><div class="pill-row">' +
-          '<button class="pill ' + (state.area !== 'all' ? 'on' : '') + '" data-sheet="area">📍 ' + (state.area === 'all' ? 'كل المناطق' : esc(state.area)) + ' ▾</button>' +
-          '<button class="pill ' + ((state.min || state.max) ? 'on' : '') + '" data-sheet="price">💰 ' + priceLabel() + ' ▾</button>' +
-          '<button class="pill ' + (state.sort !== 'new' ? 'on' : '') + '" data-sheet="sort">⇅ ' + sortLabel() + ' ▾</button>' +
-          ((state.type !== 'all' || state.area !== 'all' || state.min || state.max || state.q) ? '<button class="pill clear" id="clearFilters">✕ مسح</button>' : '') +
-        '</div></div>' +
-      (read(K.banner, true) ? '<div class="demo-note"><div><b>نسخة تجريبية.</b> الإعلانات اللي تحت أمثلة للعرض، وأي إعلان تنشره بيتحفظ على الجهاز ده بس لحد ما نوصّل السيرفر.</div><button id="closeBanner">×</button></div>' : '') +
+        '<button class="pill ' + (state.area !== 'all' ? 'on' : '') + '" data-sheet="area">📍 ' + (state.area === 'all' ? 'كل المناطق' : esc(state.area)) + ' ▾</button>' +
+        '<button class="pill ' + ((state.min || state.max) ? 'on' : '') + '" data-sheet="price">💰 ' + priceLabel() + ' ▾</button>' +
+        '<button class="pill ' + (state.sort !== 'new' ? 'on' : '') + '" data-sheet="sort">⇅ ' + sortLabel() + ' ▾</button>' +
+        ((state.type !== 'all' || state.area !== 'all' || state.min || state.max || state.q) ? '<button class="pill clear" id="clearFilters">✕ مسح</button>' : '') +
+      '</div></div>' +
+      statusBanner() +
       '<div id="results">' + gridHTML(filtered()) + '</div>';
   }
 
   function detailView(id) {
-    var ads = allAds(), ad = null;
-    for (var i = 0; i < ads.length; i++) if (ads[i].id === id) ad = ads[i];
+    var ad = null;
+    for (var i = 0; i < ADS.length; i++) if (ADS[i].id === id) ad = ADS[i];
     if (!ad) return '<div class="empty"><div class="big">🤷</div><h3>الإعلان مش موجود</h3><p>يمكن صاحبه شاله.</p><a class="btn" href="#/">ارجع للسوق</a></div>';
     var t = typeOf(ad.type);
     var bg = 'linear-gradient(135deg,' + t.g1 + ',' + t.g2 + ')';
     var wa = 'https://wa.me/2' + String(ad.phone || '').replace(/\D/g, '');
     var pics = (ad.photos && ad.photos.length) ? ad.photos : [];
+    var mine = isMine(ad);
+    var admin = isAdmin();
     return '' +
       '<div class="hero' + (pics.length > 1 ? ' multi' : '') + '" style="background:' + bg + '">' +
         (pics.length
@@ -213,7 +328,7 @@
         '<button class="back" id="back">→</button>' +
       '</div>' +
       '<div class="detail-body">' +
-        (ad.pinned ? '<div class="pin-tag">📌 إعلان مثبت</div>' : '') +
+        (ad.status !== 'approved' ? '<div class="pin-tag warn">⏳ قيد المراجعة — مش ظاهر للناس لسه</div>' : (ad.pinned ? '<div class="pin-tag">📌 إعلان مثبت</div>' : '')) +
         '<h2>' + esc(ad.title) + '</h2>' +
         '<div class="crumb">' + t.label + ' · ' + esc(ad.area) + ' · ' + rel(ad.createdAt) + '</div>' +
         '<div class="detail-price">' + money(ad.price) + ' <small>جنيه</small></div>' +
@@ -234,9 +349,11 @@
           '<a class="btn ghost" href="' + wa + '" target="_blank" rel="noopener">واتساب</a>' +
         '</div>' +
         '<div class="tip">🛡️ اتفقوا في مكان عام، واتأكد من الحيوان بنفسك قبل ما تدفع. متحوّلش عربون قبل المشاهدة.</div>' +
-        (isAdmin() || myIds().indexOf(ad.id) !== -1
-          ? '<div class="section-label">إدارة الإعلان</div><div style="display:flex;gap:8px">' +
-              '<button class="btn ghost small" id="pinBtn" data-id="' + ad.id + '">' + (ad.pinned ? 'إلغاء التثبيت' : '📌 ثبّت الإعلان') + '</button>' +
+        (!mine ? '<button class="report" id="reportBtn" data-id="' + ad.id + '">🚩 بلّغ عن الإعلان</button>' : '') +
+        ((admin || mine)
+          ? '<div class="section-label">إدارة الإعلان</div><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+              (admin && ad.status === 'pending' ? '<button class="btn small" id="approveBtn" data-id="' + ad.id + '">✅ موافقة</button><button class="btn ghost small" id="rejectBtn" data-id="' + ad.id + '" style="color:#b42318">رفض</button>' : '') +
+              (admin ? '<button class="btn ghost small" id="pinBtn" data-id="' + ad.id + '">' + (ad.pinned ? 'إلغاء التثبيت' : '📌 ثبّت الإعلان') + '</button>' : '') +
               '<button class="btn ghost small" id="delBtn" data-id="' + ad.id + '" style="color:#b42318">حذف</button>' +
             '</div>'
           : '') +
@@ -270,6 +387,7 @@
         '<div class="field"><label>تفاصيل <span class="hint">اختياري</span></label><textarea id="f-notes" placeholder="حالة الحيوان، التحصينات، سبب البيع…"></textarea></div>' +
         '<div class="err" id="err"></div>' +
         '<button class="btn" id="submitAd">انشر الإعلان</button>' +
+        '<div class="hint2" style="margin-top:10px;text-align:center">الإعلان بيتراجع قبل ما يظهر للناس، عشان السوق يفضل نضيف.</div>' +
         '<div class="upsell">' +
           '<h3>📌 خلّي إعلانك فوق</h3>' +
           '<p>الإعلان المثبت يظهر أول السوق لمدة أسبوع كامل — 50 جنيه.</p>' +
@@ -279,11 +397,12 @@
   }
 
   function successView(ad) {
+    var pending = ad && ad.status === 'pending';
     return '' +
       '<div class="page" style="text-align:center;padding-top:40px">' +
-        '<div style="font-size:56px">✅</div>' +
-        '<h2>إعلانك اتنشر</h2>' +
-        '<p class="sub">أي حد يفتح السوق على الجهاز ده هيشوفه.</p>' +
+        '<div style="font-size:56px">' + (pending ? '📥' : '✅') + '</div>' +
+        '<h2>' + (pending ? 'إعلانك وصل' : 'إعلانك اتنشر') + '</h2>' +
+        '<p class="sub">' + (pending ? 'هيظهر في السوق بعد المراجعة. هتلاقيه في «إعلاناتي» مكتوب عليه قيد المراجعة.' : 'أي حد يفتح السوق على الجهاز ده هيشوفه.') + '</p>' +
         '<a class="btn" href="#/ad/' + ad.id + '">شوف إعلانك</a>' +
         '<div style="height:10px"></div>' +
         '<a class="btn ghost" href="#/new">أضف إعلان تاني</a>' +
@@ -295,30 +414,40 @@
       '</div>';
   }
 
+  function mineCard(ad, admin) {
+    var t = typeOf(ad.type);
+    var pending = ad.status !== 'approved';
+    return '<div class="mine-card">' +
+      '<div class="mine-thumb" style="background:linear-gradient(135deg,' + t.g1 + ',' + t.g2 + ')">' +
+        (ad.photos && ad.photos.length ? '<img src="' + ad.photos[0] + '" alt="">' : t.emoji) +
+      '</div>' +
+      '<div class="mine-info"><b>' + esc(ad.title) + '</b><span>' + money(ad.price) + ' ج.م · ' + esc(ad.area) + ' · ' + rel(ad.createdAt) + '</span>' +
+        (pending ? '<em class="pend">قيد المراجعة</em>' : '') +
+      '</div>' +
+      '<div class="mine-actions">' +
+        (admin && pending ? '<button class="icon-btn ok" data-approve="' + ad.id + '" title="موافقة">✓</button>' : '') +
+        (admin && pending ? '<button class="icon-btn" data-reject="' + ad.id + '" title="رفض">✕</button>' : '') +
+        (admin && !pending ? '<button class="icon-btn ' + (ad.pinned ? 'pinned' : '') + '" data-pin="' + ad.id + '" title="تثبيت">📌</button>' : '') +
+        '<button class="icon-btn" data-del="' + ad.id + '" title="حذف">🗑️</button>' +
+      '</div>' +
+    '</div>';
+  }
+
   function mineView() {
-    var ids = myIds();
-    var ads = allAds().filter(function (a) { return ids.indexOf(a.id) !== -1; });
-    ads.sort(function (a, b) { return b.createdAt - a.createdAt; });
-    var html = '<div class="page"><h2>إعلاناتي</h2><p class="sub">' + (ads.length ? ads.length + ' إعلان' : 'لسه مفيش إعلانات') + '</p>';
-    if (!ads.length) {
+    var mine = ADS.filter(isMine).sort(function (a, b) { return b.createdAt - a.createdAt; });
+    var admin = isAdmin();
+    var pendingAll = admin ? ADS.filter(function (a) { return a.status === 'pending' && !isMine(a); }) : [];
+    var html = '<div class="page"><h2>إعلاناتي</h2><p class="sub">' + (mine.length ? mine.length + ' إعلان' : 'لسه مفيش إعلانات') + '</p>';
+    if (!mine.length) {
       html += '<div class="empty"><div class="big">📋</div><h3>مفيش إعلانات لسه</h3><p>أول إعلان بيتنشر في دقيقة.</p><a class="btn" href="#/new" style="width:auto;padding:12px 22px">أضف إعلان</a></div>';
     } else {
-      html += ads.map(function (ad) {
-        var t = typeOf(ad.type);
-        return '<div class="mine-card">' +
-          '<div class="mine-thumb" style="background:linear-gradient(135deg,' + t.g1 + ',' + t.g2 + ')">' +
-            (ad.photos && ad.photos.length ? '<img src="' + ad.photos[0] + '" alt="">' : t.emoji) +
-          '</div>' +
-          '<div class="mine-info"><b>' + esc(ad.title) + '</b><span>' + money(ad.price) + ' ج.م · ' + esc(ad.area) + ' · ' + rel(ad.createdAt) + '</span></div>' +
-          '<div class="mine-actions">' +
-            '<button class="icon-btn ' + (ad.pinned ? 'pinned' : '') + '" data-pin="' + ad.id + '" title="تثبيت">📌</button>' +
-            '<button class="icon-btn" data-del="' + ad.id + '" title="حذف">🗑️</button>' +
-          '</div>' +
-        '</div>';
-      }).join('');
+      html += mine.map(function (ad) { return mineCard(ad, admin); }).join('');
     }
-    if (isAdmin()) {
-      html += '<div class="admin-box"><span>وضع الإدارة شغال — تقدر تثبت أو تحذف أي إعلان من صفحته.</span><button class="btn ghost small" id="exitAdmin">خروج</button></div>';
+    if (admin && pendingAll.length) {
+      html += '<div class="section-label">مستنية موافقتك (' + pendingAll.length + ')</div>' + pendingAll.map(function (ad) { return mineCard(ad, admin); }).join('');
+    }
+    if (admin) {
+      html += '<div class="admin-box"><span>وضع الإدارة شغال.' + (FB.on && FB.uid ? '<br>معرّفك: <code style="font-size:11px;word-break:break-all">' + esc(FB.uid) + '</code>' : '') + '</span><button class="btn ghost small" id="exitAdmin">خروج</button></div>';
     }
     html += '</div>';
     return html;
@@ -391,7 +520,7 @@
     $('#tabbar').innerHTML = '' +
       '<a class="tab ' + (r === 'market' || r === 'detail' ? 'on' : '') + '" href="#/">' +
         '<span class="i">🏠</span>السوق</a>' +
-      '<a class="tab add ' + (r === 'new' ? 'on' : '') + '" href="#/new"><span class="i">+</span>أضف إعلان</a>' +
+      '<a class="tab add ' + (r === 'new' ? 'on' : '') + '" href="#/new"><span class="i">＋</span>أضف إعلان</a>' +
       '<a class="tab ' + (r === 'mine' ? 'on' : '') + '" href="#/mine"><span class="i">📋</span>إعلاناتي</a>';
   }
 
@@ -415,7 +544,7 @@
     else if (r.name === 'new') app.innerHTML = newView();
     else if (r.name === 'mine') app.innerHTML = mineView();
     else if (r.name === 'done') {
-      var ad = allAds().filter(function (a) { return a.id === r.id; })[0];
+      var ad = ADS.filter(function (a) { return a.id === r.id; })[0];
       app.innerHTML = ad ? successView(ad) : marketView();
     }
     renderTabbar();
@@ -458,6 +587,12 @@
       if (pin) pin.addEventListener('click', function () { togglePin(this.dataset.id); });
       var del = $('#delBtn');
       if (del) del.addEventListener('click', function () { removeAd(this.dataset.id); });
+      var ap = $('#approveBtn');
+      if (ap) ap.addEventListener('click', function () { setStatus(this.dataset.id, 'approved'); });
+      var rj = $('#rejectBtn');
+      if (rj) rj.addEventListener('click', function () { setStatus(this.dataset.id, 'rejected'); });
+      var rp = $('#reportBtn');
+      if (rp) rp.addEventListener('click', function () { reportAd(this.dataset.id); });
     }
 
     if (r.name === 'new') {
@@ -482,30 +617,55 @@
       all('[data-del]').forEach(function (b) {
         b.addEventListener('click', function () { removeAd(this.dataset.del); });
       });
+      all('[data-approve]').forEach(function (b) {
+        b.addEventListener('click', function () { setStatus(this.dataset.approve, 'approved'); });
+      });
+      all('[data-reject]').forEach(function (b) {
+        b.addEventListener('click', function () { setStatus(this.dataset.reject, 'rejected'); });
+      });
       var ea = $('#exitAdmin');
       if (ea) ea.addEventListener('click', function () { store(K.admin, false); render(); toast('وضع الإدارة قفل'); });
     }
   }
 
-  function togglePin(id) {
-    var ads = allAds();
-    for (var i = 0; i < ads.length; i++) if (ads[i].id === id) {
-      ads[i].pinned = !ads[i].pinned;
-      saveAds(ads);
-      toast(ads[i].pinned ? 'الإعلان اتثبت لفوق' : 'التثبيت اتلغى');
-      render();
-      return;
-    }
+  async function togglePin(id) {
+    var ad = ADS.filter(function (a) { return a.id === id; })[0];
+    if (!ad) return;
+    try {
+      await dataUpdate(id, { pinned: !ad.pinned });
+      ad.pinned = !ad.pinned;
+      toast(ad.pinned ? 'الإعلان اتثبت لفوق' : 'التثبيت اتلغى');
+    } catch (e) { toast('مش قادر أعدّل الإعلان'); }
+    render();
   }
 
-  function removeAd(id) {
-    if (!confirm('تحذف الإعلان؟ مش هيرجع تاني.')) return;
-    var ads = allAds().filter(function (a) { return a.id !== id; });
-    saveAds(ads);
-    store(K.mine, myIds().filter(function (x) { return x !== id; }));
-    toast('الإعلان اتحذف');
-    location.hash = '#/mine';
+  async function setStatus(id, status) {
+    try {
+      await dataUpdate(id, { status: status });
+      var ad = ADS.filter(function (a) { return a.id === id; })[0];
+      if (ad) ad.status = status;
+      toast(status === 'approved' ? 'الإعلان اتنشر في السوق' : 'الإعلان اترفض');
+    } catch (e) { toast('مش قادر أغيّر حالة الإعلان'); }
     render();
+  }
+
+  async function removeAd(id) {
+    if (!confirm('تحذف الإعلان؟ مش هيرجع تاني.')) return;
+    try {
+      await dataDelete(id);
+      ADS = ADS.filter(function (a) { return a.id !== id; });
+      toast('الإعلان اتحذف');
+      location.hash = '#/mine';
+      render();
+    } catch (e) { toast('مش قادر أحذف الإعلان'); }
+  }
+
+  async function reportAd(id) {
+    if (!confirm('تبلّغ عن الإعلان ده؟ هنراجعه ونشيله لو مخالف.')) return;
+    try {
+      await dataReport(id);
+      toast('شكرًا، البلاغ وصل');
+    } catch (e) { toast('مش قادر أبعت البلاغ دلوقتي'); }
   }
 
   function addPhotos(files) {
@@ -514,7 +674,7 @@
       reader.onload = function (e) {
         var img = new Image();
         img.onload = function () {
-          var max = 1000, w = img.width, h = img.height;
+          var max = 900, w = img.width, h = img.height;
           if (w > max || h > max) {
             var s = Math.min(max / w, max / h);
             w = Math.round(w * s); h = Math.round(h * s);
@@ -522,7 +682,7 @@
           var c = document.createElement('canvas');
           c.width = w; c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          draft.photos.push(c.toDataURL('image/jpeg', 0.7));
+          draft.photos.push(c.toDataURL('image/jpeg', 0.62));
           renderPhotos();
         };
         img.src = e.target.result;
@@ -542,7 +702,7 @@
     });
   }
 
-  function submitAd() {
+  async function submitAd() {
     var err = $('#err');
     function fail(msg) {
       err.textContent = msg; err.classList.add('show');
@@ -559,8 +719,10 @@
     if (!/^01[0125]\d{8}$/.test(phone)) return fail('رقم الموبايل لازم يبقى 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015');
     if (!name) return fail('اكتب اسمك');
     err.classList.remove('show');
+    var btn = $('#submitAd');
+    btn.disabled = true; btn.textContent = 'بيتنشر…';
     var ad = {
-      id: 'a' + Date.now().toString(36),
+      id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       type: draft.type,
       title: title,
       price: price,
@@ -571,20 +733,52 @@
       phone: phone,
       notes: $('#f-notes').value.trim(),
       pinned: false,
+      reports: 0,
+      status: FB.on ? 'pending' : 'approved',
+      ownerUid: myUid(),
       createdAt: Date.now(),
       photos: draft.photos.slice()
     };
-    var ads = allAds(); ads.unshift(ad);
-    if (!saveAds(ads)) return fail('مساحة الجهاز امتلأت — قلل الصور وحاول تاني');
-    store(K.mine, myIds().concat([ad.id]));
+    try {
+      await dataCreate(ad);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'انشر الإعلان';
+      return fail(e.message === 'storage' ? 'مساحة الجهاز امتلأت — قلل الصور وحاول تاني' : 'مش قادر أنشر دلوقتي، جرّب تاني');
+    }
+    refreshAds();
     draft = { type: 'bakari', photos: [] };
     location.hash = '#/done/' + ad.id;
   }
 
-  /* ---------- admin flag ---------- */
+  /* ---------- boot ---------- */
+  async function boot() {
+    if (CFG.firebase && CFG.firebase.projectId) {
+      try {
+        var base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+        var appMod = await import(base + 'firebase-app.js');
+        var authMod = await import(base + 'firebase-auth.js');
+        var fsMod = await import(base + 'firebase-firestore.js');
+        var app = appMod.initializeApp(CFG.firebase);
+        var auth = authMod.getAuth(app);
+        var cred = await authMod.signInAnonymously(auth);
+        FB.db = fsMod.getFirestore(app);
+        FB.mod = fsMod;
+        FB.uid = cred.user.uid;
+        FB.on = true;
+      } catch (e) {
+        FB.on = false;
+        FB.error = (e && e.message) || 'init';
+      }
+    }
+    booting = false;
+    refreshAds();
+    subscribe();
+    render();
+  }
+
   if (/[?&]admin=1/.test(location.search) || /admin/.test(location.hash)) store(K.admin, true);
 
   window.addEventListener('hashchange', render);
-  if (document.readyState !== 'loading') render();
-  else document.addEventListener('DOMContentLoaded', render);
+  if (document.readyState !== 'loading') boot();
+  else document.addEventListener('DOMContentLoaded', boot);
 })();
