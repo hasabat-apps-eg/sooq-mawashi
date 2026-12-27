@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// قواعد سوق المواشي — بدّل ADMIN_UID بمعرّف حسابك في Firebase (بيظهر في التطبيق على ?admin=1)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /ads/{adId} {
+      // القراءة: الإعلان المنشور للكل. اللي لسه قيد المراجعة لصاحبه أو للأدمن بس.
+      allow read: if resource.data.status == 'approved'
+                  || resource.data.ownerUid == request.auth.uid
+                  || request.auth.uid == 'ADMIN_UID';
+
+      // الإنشاء: لازم مسجّل، الإعلان يبدأ «قيد المراجعة»، وباسم صاحبه، ومش مثبت.
+      allow create: if request.auth != null
+                    && request.resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.pinned == false
+                    && request.resource.data.price is number
+                    && request.resource.data.photos.size() >= 1
+                    && request.resource.data.photos.size() <= 2;
+
+      // التعديل (موافقة/رفض/تثبيت): الأدمن بس. مفيش أي تعديل من العميل.
+      allow update: if request.auth.uid == 'ADMIN_UID';
+
+      // الحذف: صاحب الإعلان أو الأدمن.
+      allow delete: if request.auth.uid == 'ADMIN_UID'
+                    || request.auth.uid == resource.data.ownerUid;
+    }
+
+    // البلاغات: أي حد مسجّل يبلّغ، والقراءة للأدمن بس.
+    match /reports/{reportId} {
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.adId is string;
+      allow read, update, delete: if request.auth.uid == 'ADMIN_UID';
+    }
+
+    // أي حاجة تانية: ممنوع.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

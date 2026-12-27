@@ -24,12 +24,15 @@
   ];
 
   var K = { ads: 'sooq.ads.v2', mine: 'sooq.mine.v2', admin: 'sooq.admin.v1', banner: 'sooq.banner.v2' };
+  var PAGE_SIZE = 15;
+  var EXPIRY_DAYS = 30;
+  var IS_DEMO = /[?&]demo=1/.test(location.search);
   var CFG = window.SOOQ_CONFIG || {};
-  var FB = { on: false, db: null, uid: null, mod: null, error: null, approved: {}, mine: {}, pending: {} };
+  var FB = { on: false, db: null, uid: null, mod: null, error: null, approved: {}, mine: {}, pending: {}, reports: {} };
   var ADS = [];
   var booting = true;
 
-  var state = { type: 'all', area: 'all', q: '', sort: 'new', min: 0, max: 0, route: { name: 'market' } };
+  var state = { type: 'all', area: 'all', q: '', sort: 'new', min: 0, max: 0, page: 1, route: { name: 'market' } };
 
   /* ---------- helpers ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -80,22 +83,22 @@
   function seedAds() {
     var now = Date.now();
     return [
-      { id: 's1', type: 'bakari', title: 'بقرة حلوب فريزيان', price: 92000, age: '3 سنين', weight: 480, area: 'البحيرة', name: 'محمد عبد العال', phone: '01001234567', notes: 'بقرة حلوب بتدي ٢٥ كيلو لبن في اليوم. معمولها كل التحصينات، ومفيش أي عيب. البيع بسبب السفر.', pinned: true, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 3 * HR, photos: ['cow1.jpg'] },
-      { id: 's2', type: 'gamusi', title: 'جاموسة عشار قرب ولادة', price: 68000, age: '4 سنين', weight: 520, area: 'الشرقية', name: 'سيد أبو زيد', phone: '01112345678', notes: 'جاموسة عشار في الشهر التامن، أصل بلدي ومرباية في البيت. السعر قابل للتفاوض للجادين.', pinned: true, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 6 * HR, photos: ['buffalo1.jpg'] },
-      { id: 's3', type: 'ghanam', title: 'خروف نعيمي للذبح', price: 8500, age: 'سنة', weight: 55, area: 'المنوفية', name: 'أحمد الشافعي', phone: '01223456789', notes: 'خرفان نعيمي وزن ٥٠–٦٠ كيلو، العدد ١٥ راس. سعر الراس ٨٥٠٠، والجملة عليها خصم.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 9 * HR, photos: ['sheep1.jpg'] },
-      { id: 's4', type: 'bakari', title: 'عجل تسمين بلدي', price: 34000, age: '8 شهور', weight: 220, area: 'الدقهلية', name: 'مصطفى النجار', phone: '01098765432', notes: 'عجل تسمين بلدي، ياكل علف وبرسيم، حالته ممتازة. موجود في سوق المنصورة.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 20 * HR, photos: ['calf1.jpg'] },
-      { id: 's5', type: 'maaez', title: 'تيس بلدي كبير', price: 5200, age: 'سنتين', weight: 45, area: 'أسيوط', name: 'جمال هريدي', phone: '01278945612', notes: 'تيس بلدي قوي، ممتاز للتربية. في تيسين تانيين لو عايز.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 1.2 * DAY, photos: ['goat1.jpg'] },
-      { id: 's6', type: 'hmar', title: 'حمار شغل قوي', price: 16000, age: '5 سنين', weight: 180, area: 'المنيا', name: 'عم رجب', phone: '01065478912', notes: 'حمار شغل بيشتغل في الأرض والكارو، مطيع ومش بيعض. مفيش أي مرض.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 1.5 * DAY, photos: ['donkey1.jpg'] },
-      { id: 's7', type: 'hsan', title: 'حصان عربي أصيل', price: 65000, age: '4 سنين', weight: 400, area: 'الجيزة', name: 'كريم فهمي', phone: '01145678912', notes: 'حصان عربي مدرب، بيتمشي تحت السرج، وهادي مع الناس. أوراقه سليمة.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 2 * DAY, photos: ['horse1.jpg'] },
-      { id: 's8', type: 'gamusi', title: 'جاموس صغير للتربية', price: 21000, age: '7 شهور', weight: 150, area: 'كفر الشيخ', name: 'عبد الله صابر', phone: '01011223344', notes: 'جاموس صغير سليم، ياكل علف، مناسب للتربية أو التسمين.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 2.4 * DAY, photos: ['buffalo2.jpg'] },
-      { id: 's9', type: 'ghanam', title: 'أغنام برقي ٢٠ راس', price: 175000, age: 'مختلف', weight: 50, area: 'مطروح', name: 'سالم العشيبي', phone: '01299887766', notes: '٢٠ راس أغنام برقي، الوزن من ٤٥ لـ٦٠ كيلو. البيع جملة فقط.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 3 * DAY, photos: ['sheep2.jpg'] },
-      { id: 's10', type: 'bakari', title: 'بقرة بلدي حامل', price: 55000, age: '5 سنين', weight: 400, area: 'سوهاج', name: 'حسن أبو ستيت', phone: '01122334455', notes: 'بقرة بلدي حامل في الشهر السادس، بتدي لبن. البيع لظروف.', pinned: false, status: 'approved', ownerUid: 'demo', reports: 0, createdAt: now - 3.6 * DAY, photos: ['cow2.jpg'] }
+      { id: 's1', type: 'bakari', title: 'بقرة حلوب فريزيان', price: 92000, age: '3 سنين', weight: 480, area: 'البحيرة', name: 'محمد عبد العال', phone: '01001234567', notes: 'بقرة حلوب بتدي ٢٥ كيلو لبن في اليوم. معمولها كل التحصينات، ومفيش أي عيب. البيع بسبب السفر.', pinned: true, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 3 * HR, photos: ['cow1.jpg'] },
+      { id: 's2', type: 'gamusi', title: 'جاموسة عشار قرب ولادة', price: 68000, age: '4 سنين', weight: 520, area: 'الشرقية', name: 'سيد أبو زيد', phone: '01112345678', notes: 'جاموسة عشار في الشهر التامن، أصل بلدي ومرباية في البيت. السعر قابل للتفاوض للجادين.', pinned: true, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 6 * HR, photos: ['buffalo1.jpg'] },
+      { id: 's3', type: 'ghanam', title: 'خروف نعيمي للذبح', price: 8500, age: 'سنة', weight: 55, area: 'المنوفية', name: 'أحمد الشافعي', phone: '01223456789', notes: 'خرفان نعيمي وزن ٥٠–٦٠ كيلو، العدد ١٥ راس. سعر الراس ٨٥٠٠، والجملة عليها خصم.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 9 * HR, photos: ['sheep1.jpg'] },
+      { id: 's4', type: 'bakari', title: 'عجل تسمين بلدي', price: 34000, age: '8 شهور', weight: 220, area: 'الدقهلية', name: 'مصطفى النجار', phone: '01098765432', notes: 'عجل تسمين بلدي، ياكل علف وبرسيم، حالته ممتازة. موجود في سوق المنصورة.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 20 * HR, photos: ['calf1.jpg'] },
+      { id: 's5', type: 'maaez', title: 'تيس بلدي كبير', price: 5200, age: 'سنتين', weight: 45, area: 'أسيوط', name: 'جمال هريدي', phone: '01278945612', notes: 'تيس بلدي قوي، ممتاز للتربية. في تيسين تانيين لو عايز.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 1.2 * DAY, photos: ['goat1.jpg'] },
+      { id: 's6', type: 'hmar', title: 'حمار شغل قوي', price: 16000, age: '5 سنين', weight: 180, area: 'المنيا', name: 'عم رجب', phone: '01065478912', notes: 'حمار شغل بيشتغل في الأرض والكارو، مطيع ومش بيعض. مفيش أي مرض.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 1.5 * DAY, photos: ['donkey1.jpg'] },
+      { id: 's7', type: 'hsan', title: 'حصان عربي أصيل', price: 65000, age: '4 سنين', weight: 400, area: 'الجيزة', name: 'كريم فهمي', phone: '01145678912', notes: 'حصان عربي مدرب، بيتمشي تحت السرج، وهادي مع الناس. أوراقه سليمة.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 2 * DAY, photos: ['horse1.jpg'] },
+      { id: 's8', type: 'gamusi', title: 'جاموس صغير للتربية', price: 21000, age: '7 شهور', weight: 150, area: 'كفر الشيخ', name: 'عبد الله صابر', phone: '01011223344', notes: 'جاموس صغير سليم، ياكل علف، مناسب للتربية أو التسمين.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 2.4 * DAY, photos: ['buffalo2.jpg'] },
+      { id: 's9', type: 'ghanam', title: 'أغنام برقي ٢٠ راس', price: 175000, age: 'مختلف', weight: 50, area: 'مطروح', name: 'سالم العشيبي', phone: '01299887766', notes: '٢٠ راس أغنام برقي، الوزن من ٤٥ لـ٦٠ كيلو. البيع جملة فقط.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 3 * DAY, photos: ['sheep2.jpg'] },
+      { id: 's10', type: 'bakari', title: 'بقرة بلدي حامل', price: 55000, age: '5 سنين', weight: 400, area: 'سوهاج', name: 'حسن أبو ستيت', phone: '01122334455', notes: 'بقرة بلدي حامل في الشهر السادس، بتدي لبن. البيع لظروف.', pinned: false, status: 'approved', ownerUid: 'demo', demo: true, reports: 0, createdAt: now - 3.6 * DAY, photos: ['cow2.jpg'] }
     ];
   }
 
   function localAll() {
     var ads = read(K.ads, null);
-    if (!ads) { ads = seedAds(); store(K.ads, ads); }
+    if (!ads || (IS_DEMO && !ads.length)) { ads = IS_DEMO ? seedAds() : []; store(K.ads, ads); }
     return ads;
   }
   function saveLocal(ads) { return store(K.ads, ads); }
@@ -106,6 +109,9 @@
   function isMine(ad) {
     if (FB.on) return ad.ownerUid === FB.uid;
     return myLocalIds().indexOf(ad.id) !== -1;
+  }
+  function reportCount(ad) {
+    return FB.on ? (FB.reports[ad.id] || 0) : (ad.reports || 0);
   }
   function isAdmin() {
     if (FB.on) return !!(CFG.adminUid && FB.uid === CFG.adminUid);
@@ -154,7 +160,7 @@
       return;
     }
     var m = FB.mod;
-    await m.updateDoc(m.doc(FB.db, 'ads', id), { reports: m.increment(1) });
+    await m.addDoc(m.collection(FB.db, 'reports'), { adId: id, uid: FB.uid, createdAt: Date.now() });
   }
 
   function refreshAds() {
@@ -182,6 +188,12 @@
     m.onSnapshot(m.query(m.collection(db, 'ads'), m.where('ownerUid', '==', FB.uid), m.limit(100)), take('mine'), cloudFail);
     if (CFG.adminUid && FB.uid === CFG.adminUid) {
       m.onSnapshot(m.query(m.collection(db, 'ads'), m.where('status', '==', 'pending'), m.limit(100)), take('pending'), cloudFail);
+      m.onSnapshot(m.query(m.collection(db, 'reports'), m.limit(300)), function (snap) {
+        var map = {};
+        snap.forEach(function (d) { var v = d.data(); if (v && v.adId) map[v.adId] = (map[v.adId] || 0) + 1; });
+        FB.reports = map;
+        render();
+      }, cloudFail);
     }
   }
 
@@ -203,8 +215,10 @@
   }
 
   function filtered() {
+    var cutoff = Date.now() - EXPIRY_DAYS * 86400000;
     var ads = visibleAds().filter(function (a) {
       if (a.status !== 'approved') return false;
+      if (a.createdAt < cutoff) return false;
       if (state.type !== 'all' && a.type !== state.type) return false;
       if (state.area !== 'all' && a.area !== state.area) return false;
       if (state.min && a.price < state.min) return false;
@@ -261,10 +275,20 @@
 
   function gridHTML(ads) {
     if (!ads.length) {
-      return '<div class="empty"><div class="big">🔍</div><h3>مفيش إعلانات بالوصف ده</h3><p>جرّب تغيّر النوع أو المنطقة أو السعر.</p><a class="btn" href="#/new" style="width:auto;padding:12px 22px">أضف إعلان</a></div>';
+      return '<div class="empty"><div class="big">🔍</div><h3>مفيش إعلانات بالوصف ده</h3><p>جرّب تغيّر النوع أو المنطقة أو السعر، أو انشر إعلانك انت.</p><a class="btn" href="#/new" style="width:auto;padding:12px 22px">أضف إعلان</a></div>';
     }
     return '<div class="grid">' + ads.map(cardHTML).join('') + '</div>' +
       '<div class="count-line">' + ads.length + ' إعلان</div>';
+  }
+
+  function resultsHTML() {
+    var list = filtered();
+    var shown = list.slice(0, state.page * PAGE_SIZE);
+    var html = gridHTML(shown);
+    if (list.length > shown.length) {
+      html += '<div style="padding:6px 16px 10px"><button class="btn ghost" id="loadMore">شوف إعلانات أكتر (' + (list.length - shown.length) + ')</button></div>';
+    }
+    return html;
   }
 
   function statusBanner() {
@@ -307,7 +331,7 @@
         ((state.type !== 'all' || state.area !== 'all' || state.min || state.max || state.q) ? '<button class="pill clear" id="clearFilters">✕ مسح</button>' : '') +
       '</div></div>' +
       statusBanner() +
-      '<div id="results">' + gridHTML(filtered()) + '</div>';
+      '<div id="results">' + resultsHTML() + '</div>';
   }
 
   function detailView(id) {
@@ -328,6 +352,7 @@
         '<button class="back" id="back">→</button>' +
       '</div>' +
       '<div class="detail-body">' +
+        (ad.demo ? '<div class="pin-tag">إعلان تجريبي للعرض</div>' : '') +
         (ad.status !== 'approved' ? '<div class="pin-tag warn">⏳ قيد المراجعة — مش ظاهر للناس لسه</div>' : (ad.pinned ? '<div class="pin-tag">📌 إعلان مثبت</div>' : '')) +
         '<h2>' + esc(ad.title) + '</h2>' +
         '<div class="crumb">' + t.label + ' · ' + esc(ad.area) + ' · ' + rel(ad.createdAt) + '</div>' +
@@ -349,6 +374,8 @@
           '<a class="btn ghost" href="' + wa + '" target="_blank" rel="noopener">واتساب</a>' +
         '</div>' +
         '<div class="tip">🛡️ اتفقوا في مكان عام، واتأكد من الحيوان بنفسك قبل ما تدفع. متحوّلش عربون قبل المشاهدة.</div>' +
+        '<div class="tip">🗓️ الإعلان بيقف لوحده بعد ' + EXPIRY_DAYS + ' يوم' + (ad.createdAt ? ' (باقي ' + Math.max(1, EXPIRY_DAYS - Math.floor((Date.now() - ad.createdAt) / 86400000)) + ' يوم)' : '') + '، وصاحبه يقدر يحذفه في أي وقت من «إعلاناتي».</div>' +
+        '<div class="tip">📵 رقم الموبايل بيظهر جوه الإعلان عشان المشتري يكلم البائع، ومش بيتباع لأي حد.</div>' +
         (!mine ? '<button class="report" id="reportBtn" data-id="' + ad.id + '">🚩 بلّغ عن الإعلان</button>' : '') +
         ((admin || mine)
           ? '<div class="section-label">إدارة الإعلان</div><div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -365,7 +392,7 @@
       '<div class="page">' +
         '<h2>أضف إعلانك</h2>' +
         '<p class="sub">صور واضحة + بيانات الحيوان + رقمك. المشتري هيكلمك على طول.</p>' +
-        '<div class="field"><label>صور الحيوان <span class="hint">مطلوبة · لحد ٣ صور</span></label>' +
+        '<div class="field"><label>صور الحيوان <span class="hint">مطلوبة · صورتين بالكتير</span></label>' +
           '<div class="photos" id="photos"></div>' +
           '<input id="file" type="file" accept="image/*" multiple hidden>' +
           '<div class="hint2">صوّر الحيوان في النور، وصورة من الجنب وصورة للوش.</div>' +
@@ -443,6 +470,14 @@
     } else {
       html += mine.map(function (ad) { return mineCard(ad, admin); }).join('');
     }
+    var reported = admin ? ADS.filter(function (a) { return reportCount(a) > 0; }) : [];
+    if (admin && reported.length) {
+      html += '<div class="section-label">عليها بلاغات (' + reported.length + ')</div>' + reported.map(function (ad) {
+        return '<div class="mine-card"><div class="mine-thumb" style="background:#fdecea;font-size:20px">🚩</div>' +
+          '<div class="mine-info"><b>' + esc(ad.title) + '</b><span>' + esc(ad.area) + ' · ' + reportCount(ad) + ' بلاغ</span></div>' +
+          '<div class="mine-actions"><button class="icon-btn" data-del="' + ad.id + '" title="حذف">🗑️</button></div></div>';
+      }).join('');
+    }
     if (admin && pendingAll.length) {
       html += '<div class="section-label">مستنية موافقتك (' + pendingAll.length + ')</div>' + pendingAll.map(function (ad) { return mineCard(ad, admin); }).join('');
     }
@@ -491,7 +526,7 @@
     wrap.querySelector('.sheet-backdrop').addEventListener('click', close);
     wrap.querySelector('.sheet-x').addEventListener('click', close);
     all('[data-area]', wrap).forEach(function (b) {
-      b.addEventListener('click', function () { state.area = this.dataset.area; close(); render(); });
+      b.addEventListener('click', function () { state.area = this.dataset.area; state.page = 1; close(); render(); });
     });
     all('[data-band]', wrap).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -562,11 +597,12 @@
       var q = $('#q');
       if (q) q.addEventListener('input', function () {
         state.q = this.value;
+        state.page = 1;
         var res = $('#results');
-        if (res) res.innerHTML = gridHTML(filtered());
+        if (res) res.innerHTML = resultsHTML();
       });
       all('.chip').forEach(function (c) {
-        c.addEventListener('click', function () { state.type = this.dataset.type; render(); });
+        c.addEventListener('click', function () { state.type = this.dataset.type; state.page = 1; render(); });
       });
       all('[data-sheet]').forEach(function (b) {
         b.addEventListener('click', function () { openSheet(this.dataset.sheet); });
@@ -575,8 +611,14 @@
       if (cb) cb.addEventListener('click', function () { store(K.banner, false); render(); });
       var cf = $('#clearFilters');
       if (cf) cf.addEventListener('click', function () {
-        state.type = 'all'; state.area = 'all'; state.q = ''; state.min = 0; state.max = 0;
+        state.type = 'all'; state.area = 'all'; state.q = ''; state.min = 0; state.max = 0; state.page = 1;
         render();
+      });
+      var lm = $('#loadMore');
+      if (lm) lm.addEventListener('click', function () {
+        state.page++;
+        var res = $('#results');
+        if (res) { res.innerHTML = resultsHTML(); bind(); }
       });
     }
 
@@ -669,12 +711,12 @@
   }
 
   function addPhotos(files) {
-    Array.prototype.slice.call(files).slice(0, 3 - draft.photos.length).forEach(function (f) {
+    Array.prototype.slice.call(files).slice(0, 2 - draft.photos.length).forEach(function (f) {
       var reader = new FileReader();
       reader.onload = function (e) {
         var img = new Image();
         img.onload = function () {
-          var max = 900, w = img.width, h = img.height;
+          var max = 800, w = img.width, h = img.height;
           if (w > max || h > max) {
             var s = Math.min(max / w, max / h);
             w = Math.round(w * s); h = Math.round(h * s);
@@ -682,7 +724,7 @@
           var c = document.createElement('canvas');
           c.width = w; c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
-          draft.photos.push(c.toDataURL('image/jpeg', 0.62));
+          draft.photos.push(c.toDataURL('image/jpeg', 0.55));
           renderPhotos();
         };
         img.src = e.target.result;
@@ -696,7 +738,7 @@
     if (!box) return;
     box.innerHTML = draft.photos.map(function (p, i) {
       return '<div class="photo-thumb"><img src="' + p + '" alt=""><button data-i="' + i + '">×</button></div>';
-    }).join('') + (draft.photos.length < 3 ? '<label class="photo-pick" for="file">+</label>' : '');
+    }).join('') + (draft.photos.length < 2 ? '<label class="photo-pick" for="file">+</label>' : '');
     all('button[data-i]', box).forEach(function (b) {
       b.addEventListener('click', function () { draft.photos.splice(Number(this.dataset.i), 1); renderPhotos(); });
     });
