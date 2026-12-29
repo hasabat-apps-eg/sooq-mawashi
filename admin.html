@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#14532d">
+<title>لوحة التحكم — سوق المواشي</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314532d'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%90%84%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css?v=3">
+</head>
+<body>
+
+<div id="login" class="login hidden">
+  <div class="panel">
+    <h1>لوحة تحكم سوق المواشي</h1>
+    <p>دخول صاحب المتجر بس</p>
+    <form id="loginForm" novalidate>
+      <div class="field"><label for="email">الإيميل</label><input id="email" type="email" autocomplete="username" dir="ltr" required></div>
+      <div class="field"><label for="pass">كلمة السر</label><input id="pass" type="password" autocomplete="current-password" dir="ltr" required></div>
+      <div id="loginErr" class="err hidden"></div>
+      <button class="btn wide" id="loginBtn" type="submit">دخول</button>
+    </form>
+    <div class="foot">الصفحة دي مش مربوطة بالسوق العام.</div>
+  </div>
+</div>
+
+<div id="shell" class="hidden">
+  <div class="top">
+    <div class="row">
+      <h1>سوق المواشي — الإدارة</h1>
+      <span class="who" id="who"></span>
+      <button id="logout">خروج</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="stats" id="stats"></div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-tab="pending">قيد المراجعة</button>
+      <button class="tab" data-tab="approved">منشور</button>
+      <button class="tab" data-tab="rejected">مرفوض</button>
+      <button class="tab" data-tab="reports">البلاغات وطلبات الحذف</button>
+    </div>
+    <div id="list"></div>
+    <div class="foot">سوق المواشي — لوحة تحكم <span id="ver"></span></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js?v=3"></script>
+<script src="admin.js?v=3"></script>
+</body>
+</html>
