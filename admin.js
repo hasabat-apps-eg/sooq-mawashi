@@ -60,6 +60,11 @@
     client();
     var s = await SB.auth.getSession();
     if (!s.data || !s.data.session) return showLogin('');
+    /* الزائر بيبقى عنده حساب مجهول من السوق — مش خطأ، بنقفل الجلسة دي بهدوء. */
+    if (s.data.session.user && s.data.session.user.is_anonymous) {
+      await SB.auth.signOut();
+      return showLogin('');
+    }
     var who = await SB.rpc('whoami');
     if (who.error || !who.data || !who.data.is_admin) {
       await SB.auth.signOut();
