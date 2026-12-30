@@ -1,12 +1,12 @@
 /* سوق المواشي — service worker
    بيخزّن هيكل التطبيق (الصفحة + التصميم + السكربتات + الأيقونات) عشان يفتح من غير نت،
    وبيجيب الإعلانات من السيرفر على طول (مفيش تخزين لبيانات السوق). */
-const CACHE = 'sooq-shell-v4';
+const CACHE = 'sooq-shell-v5';
 const SHELL = [
   './',
   './index.html',
   './styles.css?v=4',
-  './app.js?v=4',
+  './app.js?v=5',
   './config.js?v=4',
   './manifest.webmanifest',
   './icon-192.png',

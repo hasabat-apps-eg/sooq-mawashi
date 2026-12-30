@@ -346,7 +346,11 @@
         ((state.type !== 'all' || state.area !== 'all' || state.min || state.max || state.q) ? '<button class="pill clear" id="clearFilters">✕ مسح</button>' : '') +
       '</div></div>' +
       statusBanner() +
-      '<div id="results">' + resultsHTML() + '</div>';
+      '<div id="results">' + resultsHTML() + '</div>' +
+      '<footer id="appFoot" style="padding:20px 16px 12px;text-align:center;font-size:12.5px;line-height:1.9;color:var(--muted)">' +
+        '<a id="privacyLink" href="privacy.html" style="color:var(--green);font-weight:800;text-decoration:underline">سياسة الخصوصية</a>' +
+        '<div style="margin-top:4px">سوق المواشي — بيع واشتري من غير وسيط</div>' +
+      '</footer>';
   }
 
   function detailView(id) {
