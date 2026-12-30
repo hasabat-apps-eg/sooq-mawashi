@@ -90,7 +90,7 @@
     catch (e) { return ''; }
   }
   function findAd(id) {
-    var pool = ADS.concat(MINE);
+    var pool = IS_DEMO ? seedAds() : ADS.concat(MINE);
     for (var i = 0; i < pool.length; i++) if (pool[i].id === id) return pool[i];
     return null;
   }

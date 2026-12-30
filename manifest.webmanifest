@@ -1,0 +1,20 @@
+{
+  "id": "/sooq-mawashi/",
+  "name": "سوق المواشي — بيع واشتري",
+  "short_name": "سوق المواشي",
+  "description": "انشر إعلانك عن بقر أو جاموس أو غنم أو ماعز أو حمار أو حصان، واشتري من غير وسيط.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f5f0",
+  "theme_color": "#14532d",
+  "categories": ["shopping", "business"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

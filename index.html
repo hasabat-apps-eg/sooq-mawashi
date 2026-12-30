@@ -7,21 +7,48 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="سوق المواشي">
 <title>سوق المواشي — بيع واشتري</title>
 <meta name="description" content="سوق المواشي: انشر إعلانك عن بقر أو جاموس أو غنم أو ماعز أو حمار أو حصان، واشتري من غير وسيط.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314532d'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%90%84%3C/text%3E%3C/svg%3E">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314532d'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%90%84%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=4">
+<style>
+#offlineBar{
+  position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom,0px));
+  max-width:536px;margin:0 auto;z-index:60;display:none;
+  background:#7f1d1d;color:#fff;font-size:13px;line-height:1.45;font-weight:600;
+  padding:10px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);
+  text-align:center;
+}
+#offlineBar.show{display:block}
+</style>
 </head>
 <body>
+<div id="offlineBar" role="status">مفيش نت دلوقتي — بتشوف آخر حاجة محفوظة على الجهاز، والإعلانات مش هتتحدّث.</div>
 <div id="app"></div>
 <nav id="tabbar" class="tabbar"></nav>
 <div id="toast" class="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="config.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="app.js?v=4"></script>
+<script>
+(function () {
+  var bar = document.getElementById('offlineBar');
+  function update() { bar.classList.toggle('show', !navigator.onLine); }
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  update();
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {});
+    });
+  }
+})();
+</script>
 </body>
 </html>
